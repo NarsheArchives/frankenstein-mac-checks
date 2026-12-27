@@ -4,10 +4,12 @@ umask 077
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd -P)"
 check=0
+identify=0
 flags=dialogue,history
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --check) check=1 ;;
+        --identify) identify=1 ;;
         --boxes-only) flags=dialogue ;;
         --history-only) flags=history ;;
         --*) fail "Unknown option $1" ;;
@@ -17,12 +19,24 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$#" -le 1 ] || fail "Give the path to a single XenoAtlas.app."
 [ "$(/usr/bin/uname -s)" = Darwin ] || fail "This preview requires macOS."
-[ "$(/usr/bin/uname -m)" = arm64 ] || fail "Use a native Apple Silicon Terminal. Intel Macs are unsupported."
+arch="$(/usr/bin/uname -m)"
+case "$arch" in
+    arm64|x86_64) ;;
+    *) fail "Unknown Mac architecture." ;;
+esac
 app="${1:-$here/../XenoAtlas_mac/XenoAtlas.app}"
 [ -d "$app/Contents/MacOS" ] || fail "Pass the installed XenoAtlas.app path after Preview.command. See README.txt."
 bundle="$(cd "$app" && pwd -P)"
 exe="$bundle/Contents/MacOS/XenoAtlas"
 resources="$bundle/Contents/Resources"
+stock="$resources/XenoAtlas.pck"
+[ -f "$stock" ] || fail "Missing XenoAtlas.pck inside the selected app."
+if [ "$identify" -eq 1 ]; then
+    # Read metadata only. Do not start Atlas or create a data folder.
+    digest="$(/usr/bin/shasum -a 256 < "$stock")"
+    printf 'macOS %s (%s)\nPack SHA-256 %s\n' "$(/usr/bin/sw_vers -productVersion)" "$arch" "${digest%% *}"
+    exit 0
+fi
 [ -x "$exe" ] && [ -f "$bundle/Contents/Frameworks/libatlas_viewer.dylib" ] || fail "Incomplete Atlas app."
 [ -d "$resources/assets" ] && [ -d "$resources/packs" ] || fail "Finish the Mac setup in the Atlas instructions first."
 home="$HOME/Library/Application Support/Frankenstein Dialogue Preview"
@@ -40,7 +54,7 @@ cleanup() {
 trap cleanup EXIT
 cd "$bundle/Contents/MacOS"
 echo "Checking the Atlas build and assembling a temporary dialogue pack..."
-"$exe" --headless --audio-driver Dummy --quit-after 180 --log-file "$home/logs/assemble.log" --script "$here/make.gd" -- "$resources/XenoAtlas.pck" "$here/dialogue.gd" "$pack" ||
+"$exe" --headless --audio-driver Dummy --quit-after 180 --log-file "$home/logs/assemble.log" --script "$here/make.gd" -- "$stock" "$here/dialogue.gd" "$pack" ||
     fail "Pack creation failed. See $home/logs/assemble.log"
 [ -s "$pack" ] && /usr/bin/grep -q 'FRANKENSTEIN PACK VERIFIED' "$home/logs/assemble.log" || fail "Pack did not pass verification."
 "$exe" --headless --audio-driver Dummy --quit-after 180 --main-pack "$pack" --log-file "$home/logs/check.log" --script "$here/check.gd" ||

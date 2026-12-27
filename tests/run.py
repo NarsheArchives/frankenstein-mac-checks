@@ -13,11 +13,12 @@ import re
 TESTS = Path(__file__).resolve().parent
 PREVIEW = TESTS.parent / "preview"
 DARWIN = sys.platform == "darwin"
+ARCH = platform.machine()
 PIN = {
-    "Preview.command": "c9fb0e231390be1158ce2b951263aa48d0834e1b4bdd3efafb904f9a99f3ff91",
+    "Preview.command": "d4e0e352cde6207d1657fbf216127693316d2286fc7973723896cf4184e7b6e5",
     "check.gd": "d4176e690041b85d0a27de67427bb54c9067a990b200d3bd13ef174e939a8c8c",
     "dialogue.gd": "37b461627a26fc064f7940d7cfa47b6b45d2009beab293ca684884b1cd9b0336",
-    "make.gd": "7a35066ac8d367d7caac11e330e00aa2a809a08cb3328ba5f8c727ed20283a2c",
+    "make.gd": "c37c1cd22fdc1d0ef4099d98f4eb55fd3bc3e1d6d5f2f8ca37d6e303e63cff9b",
 }
 CONFIG = b'config_version=5\n[application]\nconfig/name="PreviewTest"\nrun/main_scene="res://probe.tscn"\n'
 ROUTE = "scripts/game_view.gd.remap"
@@ -159,7 +160,7 @@ def test(engine, work):
     build=[engine,"--headless","--audio-driver","Dummy","--path",startup,"--quit-after","180","--script"]
     args=["--",pack,PREVIEW/"dialogue.gd",target]
     rejected=invoke(build+[PREVIEW/"make.gd"]+args,env,work,3)
-    require("requires the original" in rejected and not target.exists(),"Unrecognized input accepted")
+    require("Unrecognized Mac pack" in rejected and not target.exists(),"Unrecognized input accepted")
     for name in PIN:
         shutil.copyfile(PREVIEW/name,src/name)
     # The production builder refuses anything but the original Mac PCK.
@@ -184,7 +185,7 @@ def test(engine, work):
         probe=next((line for line in result.splitlines() if line.startswith("PREVIEW TESTS ")),"")
         require(" failures 0 mode "+flag+" OS " in probe,"No successful probe: "+result[-750:])
         if DARWIN:
-            require("OS macOS arch arm64" in probe,"Godot is not running natively on Apple Silicon")
+            require("OS macOS arch "+ARCH in probe,"Godot and host architectures differ")
         print(probe,flush=True)
     if DARWIN:
         # The shell's application structure checks use an empty marker only.
@@ -205,11 +206,15 @@ esac
         wrapper.chmod(0o700)
         shell=["/bin/bash",src/"Preview.command"]
         invoke(["/bin/bash","-n",src/"Preview.command"],env,work)
+        identified=invoke(shell+["--identify",app],env,work)
+        require(sha(clean) in identified and str(work) not in identified and ARCH in identified,"Private paths or incorrect identification")
+        require(not list(home.rglob("session.*")),"Identification started the application")
+        print("PASS path-free pack identification")
         for switches,mode in [(["--check"],None),([],"dialogue,history"),(["--boxes-only"],"dialogue"),(["--history-only"],"history")]:
             out=invoke(shell+switches+[app],env,work)
             require("Dialogue check passed." in out,"Launcher preflight missing")
             if mode:
-                require(" failures 0 mode "+mode+" OS macOS arch arm64" in out,"Wrong launcher mode: "+out[-800:])
+                require(" failures 0 mode "+mode+" OS macOS arch "+ARCH in out,"Wrong launcher mode: "+out[-800:])
             else:
                 require("PREVIEW TESTS" not in out,"Check-only started the application")
             require(not list(home.rglob("session.*")),"Temporary pack left behind")
@@ -219,6 +224,6 @@ esac
 
 if __name__=="__main__":
     if os.getenv("GITHUB_ACTIONS"):
-        require(DARWIN and platform.machine()=="arm64","Expected a native Apple Silicon host")
+        require(DARWIN and ARCH in ("arm64","x86_64"),"Expected a Mac host")
     with tempfile.TemporaryDirectory(prefix="Dialogue Test ") as tmp:
         test(Path(sys.argv[1]).resolve(strict=True),Path(tmp).resolve())

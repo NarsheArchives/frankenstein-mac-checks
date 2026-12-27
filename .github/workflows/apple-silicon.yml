@@ -5,13 +5,15 @@ run-name: Dialogue preview on ${{ inputs.system }}
   workflow_dispatch:
     inputs:
       system:
-        description: Apple Silicon test system
+        description: Mac test system
         required: true
         type: choice
         default: macos-26
         options:
           - macos-26
           - macos-15
+          - macos-26-intel
+          - macos-15-intel
 
 permissions:
   contents: read
@@ -19,19 +21,23 @@ permissions:
 jobs:
   preview:
     if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.system == 'macos-15' && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ inputs.system == 'macos-26-intel' && 'macos-26-intel' || inputs.system == 'macos-15-intel' && 'macos-15-intel' || inputs.system == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 8
     steps:
       - name: Check out the test repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Check Apple Silicon and verify upstream Godot 4.4.1
+      - name: Check runner architecture and verify upstream Godot 4.4.1
         shell: bash
         run: |
           set -euo pipefail
           sw_vers
-          test "$(/usr/bin/uname -m)" = arm64
+          case "$RUNNER_ARCH" in
+            ARM64) test "$(/usr/bin/uname -m)" = arm64 ;;
+            X64) test "$(/usr/bin/uname -m)" = x86_64 ;;
+            *) exit 1 ;;
+          esac
           archive="$RUNNER_TEMP/godot.zip"
           url=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_macos.universal.zip
           curl -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' -o "$archive" "$url"
@@ -45,7 +51,7 @@ jobs:
           set -euo pipefail
           python3 -B -u tests/run.py "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" | tee "$RUNNER_TEMP/checks.txt"
           {
-            echo '## Apple Silicon dialogue checks'
+            echo '## Native Mac dialogue checks'
             echo 'These results cover synthetic data in headless Godot. Gameplay and rendering require a local playtest.'
             echo
             grep -E '^(PASS |Godot |PREVIEW TESTS )' "$RUNNER_TEMP/checks.txt" | sed 's/^/- /'
