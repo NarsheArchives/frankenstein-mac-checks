@@ -27,4 +27,13 @@ No game installation, disc images, assets, real saves or private builds are need
 
 These tests cannot verify the actual Atlas executable, its native libraries, macOS first-launch prompts, physical controllers, dialogue flicker or gameplay. Those need a local playtest with a separately installed copy of Atlas.
 
-The four files under `preview/` come from `Frankenstein-2.1-Mac-Dialogue-Preview.zip` (SHA-256 `73f410f80ca11b464192f540a50757cf033398fd4b8bd59693255ca9a04640d1`). For a new preview, review each public file and update its expected hash in `tests/run.py` before rerunning.
+## Matching a download to the tests
+
+The [macOS 26.7.3 run](https://github.com/aianthems675-crypto/frankenstein-mac-checks/actions/runs/52126957327) passed 27 checks per mode and all four launcher paths. The December 27 documentation refresh changed only the instructions and the checksum list. Both copies of `Frankenstein-2.1-Mac-Dialogue-Preview.zip` contain the same four tested scripts.
+
+| 2.1 archive | SHA-256 |
+| --- | --- |
+| Updated instructions | `109de4de356953d8effba1d83c7f707ca3ff16c544f6c9406fc8665a6586160e` |
+| Original instructions | `73f410f80ca11b464192f540a50757cf033398fd4b8bd59693255ca9a04640d1` |
+
+Run `shasum -a 256 Frankenstein-2.1-Mac-Dialogue-Preview.zip` in the download directory to check the archive. For a new preview, review each public script and update its expected hash in `tests/run.py` before rerunning.
