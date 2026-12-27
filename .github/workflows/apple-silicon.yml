@@ -1,0 +1,42 @@
+name: Mac dialogue preview
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - name: Check out the test repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check Apple Silicon and verify upstream Godot 4.4.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(/usr/bin/uname -m)" = arm64
+          archive="$RUNNER_TEMP/godot.zip"
+          url=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_macos.universal.zip
+          curl -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' -o "$archive" "$url"
+          sha512=e72933ed15db495a29c918b27adc83596b6a4dc59ec72c927e1591333df14f0eb57c515a94f9f5a0ed8a13053d55f6aedf56f2a2d828add2ef3f79c698db714b
+          echo "$sha512  $archive" | shasum -a 512 -c -
+          ditto -x -k "$archive" "$RUNNER_TEMP/godot"
+          test -x "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
+      - name: Exercise the preview and Mac launcher against synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -u tests/run.py "$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" | tee "$RUNNER_TEMP/checks.txt"
+          {
+            echo '## Apple Silicon dialogue checks'
+            echo 'These results cover synthetic data in headless Godot. Gameplay and rendering require a local playtest.'
+            echo
+            grep -E '^(PASS |Godot |PREVIEW TESTS )' "$RUNNER_TEMP/checks.txt" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,30 @@
+# Frankenstein 2.1 dialogue preview for Apple Silicon
+
+This repository checks the published Mac dialogue preview in **headless Godot 4.4.1**. It contains four published scripts and a small test project. All dialogue panels, input events and pack data for the tests are generated on the runner.
+
+## Running the checks
+
+Open [Mac dialogue preview](../../actions/workflows/apple-silicon.yml) in Actions, choose **Run workflow** on **main**, and open the run summary. A repository maintainer must start each run. The job only runs on a public repository and uses the standard `macos-15` runner. It verifies the official Godot download with SHA-512 before launching it.
+
+To run locally on Apple Silicon with the official Godot 4.4.1 editor installed in Applications, run this from the repository root.
+
+```sh
+python3 -B -u tests/run.py /Applications/Godot.app/Contents/MacOS/Godot
+```
+
+The portable checks also run on Windows and Linux. The launcher checks require macOS on Apple Silicon.
+
+## What a pass means
+
+- All four scripts match their published hashes. The unmodified builder refuses the dummy input.
+- Godot compiles a tiny stand-in for the base view. A temporary copy of the builder uses the synthetic input and output hashes. The test compares every output byte with an independent Python implementation, checks that an occupied destination is protected and confirms the original input stays unchanged.
+- The published preflight can load the remapped view. The probes exercise boxes and history together, boxes alone and history alone. They check speaker names, choices, history limits, opacity, settings recovery and simulated keyboard and controller input.
+- The original launcher runs with a temporary app directory that points to stock Godot. The tests check all three modes, check-only startup, paths containing spaces and temporary pack cleanup.
+
+## Scope and privacy
+
+No game installation, disc images, assets, real saves or private builds are needed. Keep them out of this repository and out of workflow logs. The job has read-only repository permissions and publishes only text results. There is no artifact upload.
+
+These tests cannot verify the actual Atlas executable, its native libraries, macOS first-launch prompts, physical controllers, dialogue flicker or gameplay. Those need a local playtest with a separately installed copy of Atlas.
+
+The four files under `preview/` come from `Frankenstein-2.1-Mac-Dialogue-Preview.zip` (SHA-256 `73f410f80ca11b464192f540a50757cf033398fd4b8bd59693255ca9a04640d1`). For a new preview, review each public file and update its expected hash in `tests/run.py` before rerunning.

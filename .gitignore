@@ -1,0 +1,17 @@
+# This is a closed list. A new release needs a deliberate review.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/.github/
+!/.github/workflows/
+!/.github/workflows/apple-silicon.yml
+!/preview/
+!/preview/Preview.command
+!/preview/check.gd
+!/preview/make.gd
+!/preview/dialogue.gd
+!/tests/
+!/tests/fixture.gd
+!/tests/probe.gd
+!/tests/run.py
