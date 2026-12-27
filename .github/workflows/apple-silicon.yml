@@ -1,7 +1,17 @@
 name: Mac dialogue preview
+run-name: Dialogue preview on ${{ inputs.system }}
 
 "on":
   workflow_dispatch:
+    inputs:
+      system:
+        description: Apple Silicon test system
+        required: true
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
 
 permissions:
   contents: read
@@ -9,7 +19,7 @@ permissions:
 jobs:
   preview:
     if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: ${{ inputs.system == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 8
     steps:
       - name: Check out the test repository

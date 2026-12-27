@@ -4,7 +4,7 @@ This repository checks the published Mac dialogue preview in **headless Godot 4.
 
 ## Running the checks
 
-Open [Mac dialogue preview](../../actions/workflows/apple-silicon.yml) in Actions, choose **Run workflow** on **main**, and open the run summary. A repository maintainer must start each run. The job only runs on a public repository and uses the standard `macos-15` runner. It verifies the official Godot download with SHA-512 before launching it.
+Open [Mac dialogue preview](https://github.com/aianthems675-crypto/frankenstein-mac-checks/actions/workflows/apple-silicon.yml) in Actions and choose **Run workflow** on **main**. Select the standard Apple Silicon runner for macOS 26 or macOS 15, then open the run summary when the job finishes. A repository maintainer must start each run. The job only runs on a public repository. It verifies the official Godot download with SHA-512 before launching it.
 
 To run locally on Apple Silicon with the official Godot 4.4.1 editor installed in Applications, run this from the repository root.
 
