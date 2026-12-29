@@ -4,7 +4,7 @@ This repository checks the published Mac dialogue preview in **headless Godot 4.
 
 ## Running the checks
 
-Open [Mac dialogue preview](https://github.com/aianthems675-crypto/frankenstein-mac-checks/actions/workflows/apple-silicon.yml) in Actions and choose **Run workflow** on **main**. Select the standard Apple Silicon or Intel runner for macOS 26 or macOS 15, then open the run summary when the job finishes. A repository maintainer must start each run. The job only runs on a public repository. It verifies the official Godot download with SHA-512 before launching it.
+Open [Mac dialogue preview](https://github.com/NarsheArchives/frankenstein-mac-checks/actions/workflows/apple-silicon.yml) in Actions and choose **Run workflow** on **main**. Select the standard Apple Silicon or Intel runner for macOS 26 or macOS 15, then open the run summary when the job finishes. A repository maintainer must start each run. The job only runs on a public repository. It verifies the official Godot download with SHA-512 before launching it.
 
 To run locally on Apple Silicon with the official Godot 4.4.1 editor installed in Applications, run this from the repository root.
 
@@ -29,7 +29,7 @@ These tests cannot verify the actual Atlas executable, its native libraries, mac
 
 ## Previous single-version releases
 
-The [macOS 26.7.3 run](https://github.com/aianthems675-crypto/frankenstein-mac-checks/actions/runs/52126957327) passed 27 checks per mode and all four launcher paths. The December 27 documentation refresh changed only the instructions and the checksum list. Both copies of `Frankenstein-2.1-Mac-Dialogue-Preview.zip` contain the same four tested scripts.
+The [macOS 26.7.3 run](https://github.com/NarsheArchives/frankenstein-mac-checks/actions/runs/52126957327) passed 27 checks per mode and all four launcher paths. The December 27 documentation refresh changed only the instructions and the checksum list. Both copies of `Frankenstein-2.1-Mac-Dialogue-Preview.zip` contain the same four tested scripts.
 
 | 2.1 archive | SHA-256 |
 | --- | --- |
