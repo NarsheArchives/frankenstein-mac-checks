@@ -88,7 +88,9 @@ binary_format/embed_pck=false
 '''
     (directory/"export_presets.cfg").write_text(preset,encoding="utf8")
     output=work/"stub.pck"
-    invoke([engine,"--headless","--path",directory,"--export-pack","Fixture",output],env,work)
+    # A cold editor start on shared Intel macOS can exceed 50 seconds.
+    # Give only the synthetic export extra time. All app checks keep their limits.
+    invoke([engine,"--headless","--path",directory,"--export-pack","Fixture",output],env,work,timeout=160)
     pack=output.read_bytes()
     require(struct.unpack_from("<4sIIIII",pack)==(b"GDPC",2,4,4,1,0),"Wrong fixture format")
     base=struct.unpack_from("<Q",pack,24)[0]
@@ -122,9 +124,9 @@ def fixture(compiled):
     return encode(original), encode(remapped, original)
 
 
-def invoke(args, env, cwd, expected=0):
+def invoke(args, env, cwd, expected=0, timeout=50):
     result = subprocess.run([str(a) for a in args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=50)
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
     output = result.stdout.decode("utf8",errors="replace")
     if result.returncode!=expected or (expected==0 and ("ERROR:" in output or "SCRIPT ERROR" in output)):
         raise RuntimeError(f"Unexpected exit {result.returncode}\n{output[-2100:]}")
