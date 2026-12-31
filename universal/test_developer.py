@@ -131,16 +131,42 @@ def run(call,work,arch,clean,wanted,app,stub):
     pck.write_bytes(clean)
     assert registrations()==[record] and record.read_bytes()==saved
     print('PASS changed pack, player and viewer require registration. Unsupported and malformed packs refused',flush=True)
-    # Reuse exactly the same pack under two Universal components.
-    lib=lib.rename(lib.with_name(stock_name))
-    for dest,extra in [(exe,[]),(lib,['-dynamiclib'])]:
-        call(['/usr/bin/clang','-arch','arm64','-arch','x86_64',*extra,'-o',dest,stub])
+    # The Universal player must actually load the dotted release library
+    # from its own Frameworks directory before starting headless Godot.
+    lib.unlink()
+    lib=lib.with_name('libatlas_viewer.release.dylib')
+    viewer_source=work/'synthetic_viewer.c'
+    viewer_source.write_text('''
+const char *synthetic_viewer_cpu(void) {
+#if defined(__arm64__) || defined(__aarch64__)
+    return "arm64";
+#elif defined(__x86_64__)
+    return "x86_64";
+#else
+#error Unexpected architecture
+#endif
+}
+''',encoding='utf8')
+    cc=['/usr/bin/clang','-O2','-arch','arm64','-arch','x86_64']
+    install_name='@executable_path/../Frameworks/'+lib.name
+    call(cc+['-dynamiclib','-Wl,-install_name,'+install_name,'-o',lib,viewer_source])
+    call(cc+['-DTEST_RELEASE_VIEWER','-o',exe,stub,lib])
+    for dest in (exe,lib):
+        assert set(call(['/usr/bin/lipo','-archs',dest]).split())=={'arm64','x86_64'}
+    assert install_name in call(['/usr/bin/otool','-L',exe])
+    assert not (lib.parent/stock_name).exists()
+    assert 'OK  |  Contents/Frameworks/'+lib.name in launch('--diagnose')
+    marker='SYNTHETIC RELEASE VIEWER '+arch
     assert 'Unregistered build' in launch('--check',1)
-    assert 'Setup passed' in launch('--register')
+    registered=launch('--register')
+    assert 'Setup passed' in registered and registered.count(marker)==2,registered[-600:]
     assert len(registrations())==2
     current,=[f for f in registrations() if f!=record]
     assert current.read_text().splitlines()[0]==b.sha(wanted)
-    assert 'PREVIEW TESTS 27 failures 0 mode history OS macOS arch '+arch in launch('--history-only')
+    for flag,mode in [('--both','dialogue,history'),('--history-only','history')]:
+        played=launch(flag)
+        assert played.count(marker)==3 and 'PREVIEW TESTS 27 failures 0 mode '+mode+' OS macOS arch '+arch in played,played[-600:]
+    print('PASS Universal player loaded libatlas_viewer.release.dylib in assembly, check and play',arch,flush=True)
     card=current.parent/'data/cards/slot1.mcd'
     card.parent.mkdir(exist_ok=True)
     card.write_bytes(b'dummy-only')

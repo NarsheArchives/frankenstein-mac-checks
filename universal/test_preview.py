@@ -11,8 +11,16 @@ STUB = r'''
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef TEST_RELEASE_VIEWER
+#include <stdio.h>
+extern const char *synthetic_viewer_cpu(void);
+#endif
 int main(int argc, char **argv) {
     if (argc>64) return 77;
+#ifdef TEST_RELEASE_VIEWER
+    printf("SYNTHETIC RELEASE VIEWER %s\n",synthetic_viewer_cpu());
+    fflush(stdout);
+#endif
     char *out[80]={getenv("GODOT")};
     int n=1, pack=0, script=0;
     for (int i=1;i<argc;i++) {
