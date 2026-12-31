@@ -1,0 +1,40 @@
+PROJECT FRANKENSTEIN  |  MAC DIALOGUE PREVIEW 3.0.1  |  TEST BUILD
+
+This one script-based app supports both Intel and Apple Silicon Macs.
+The Intel launcher targets macOS 10.15 or newer. Apple Silicon requires
+macOS 11 or newer. Atlas itself may need a newer system. Real Intel gameplay
+and Catalina compatibility still need confirmation.
+
+Use a trusted, working XenoAtlas.app with your own US import. The standard
+1.1.1 through 1.1.3 releases contain Apple Silicon code. Intel requires
+a matching Intel-capable Atlas build with its own compatible viewer library.
+This preview does not install or convert Atlas. Only recognized packs work.
+
+First test
+1. Run normal Atlas once and quit. Keep a separate backup of your saves.
+2. Extract the whole ZIP. Open Frankenstein Mac Preview.app, select your
+   working XenoAtlas.app and choose Check setup. Allow time for verification.
+3. If it passes, choose Play with dialogue and history. Start a new game
+   or use a disposable preview save. Check the first conversation, speaker
+   tab, portraits, choices and page changes. Check the opening battle text.
+4. Test F or both sticks for opacity and L or both bumpers for history.
+   Quit, relaunch, and try dialogue only and history only. Back up manual
+   saves copies the preview cards. It does not import your existing saves.
+
+Your app and original pack stay in place. The launcher builds a temporary
+copy, validates its contents and tests the dialogue hook before play.
+Preview preferences, logs and saves live in separate CPU folders under
+~/Library/Application Support/Frankenstein Mac Preview/
+The preview uses the original US script. It includes dialogue styling,
+opacity and history only. No game files, disc data or saves are included.
+
+If setup fails
+Report the step, macOS version, CPU, Atlas build ID and exact error privately.
+For an unknown pack, include the pack SHA-256. No app, packs, saves or
+full logs are needed. The alternate .command opens the same menu. To print
+just macOS, architecture and the pack checksum from the extracted folder, run
+
+bash "Alternate launcher.command" --identify "/path/to/XenoAtlas.app"
+
+This experimental app is unsigned and unnotarized. If macOS blocks it,
+report the message. Leave system security settings enabled.

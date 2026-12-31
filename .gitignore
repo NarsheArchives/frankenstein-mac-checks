@@ -15,3 +15,10 @@
 !/tests/fixture.gd
 !/tests/probe.gd
 !/tests/run.py
+!/universal/
+!/universal/build.py
+!/universal/dialogue.gd
+!/universal/launcher.sh
+!/universal/make.gd
+!/universal/test_preview.py
+!/universal/guide.txt

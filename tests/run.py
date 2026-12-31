@@ -227,3 +227,6 @@ if __name__=="__main__":
         require(DARWIN and ARCH in ("arm64","x86_64"),"Expected a Mac host")
     with tempfile.TemporaryDirectory(prefix="Dialogue Test ") as tmp:
         test(Path(sys.argv[1]).resolve(strict=True),Path(tmp).resolve())
+    # Independent app build. Only generated fixture profiles enter the archive.
+    subprocess.run([sys.executable, "-B", "-u", str(TESTS.parent/"universal/test_preview.py"),
+                    str(Path(sys.argv[1]).resolve(strict=True))], check=True)

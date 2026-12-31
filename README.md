@@ -1,4 +1,8 @@
-# Frankenstein 2.1 dialogue preview for Apple Silicon
+# Frankenstein Mac dialogue checks
+
+The workflow runs the previous 2.1 regression suite, then builds the dual-architecture preview from source with generated build profiles. The new test uses the 3.0 dialogue scripts and a temporary, synthetic app. The workflow keeps its ZIP on the runner and publishes no download.
+
+On a Mac the second suite compiles the three AppleScript dialogs and launches the packaged Bash entry point with a CPU-matched stub and library. It checks identification, setup, three play modes, failure handling and cleanup. It does not click through Finder, run real Atlas or establish Catalina compatibility.
 
 This repository checks the published Mac dialogue preview in **headless Godot 4.4.1**. It contains four published scripts and a small test project. All dialogue panels, input events and pack data for the tests are generated on the runner.
 
