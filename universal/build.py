@@ -5,6 +5,7 @@ import hashlib, plistlib, re, zipfile
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent / "preview"
 NAME = "Frankenstein Mac Preview"
+DEV_NAME = "Frankenstein Developer"
 APP = NAME + ".app/Contents/"
 SUPPORT = APP + "Resources/Support/"
 ENTRY = APP + "MacOS/Frankenstein"
@@ -20,7 +21,11 @@ def manifest(blobs):
 def profile(arch, data, expected="inspect"):
     return f"{arch} {sha(sha(data).encode())} {expected}\n"
 
-def package(dest, profiles):
+def package(dest, profiles, *, developer=False):
+    name = DEV_NAME if developer else NAME
+    app = name + ".app/Contents/"
+    entry = app + "MacOS/Frankenstein"
+    support_path = app + "Resources/Support/"
     seen = set()
     for line in profiles.splitlines():
         if not re.fullmatch(r"(arm64|x86_64) [0-9a-f]{64} (inspect|[0-9a-f]{64})", line):
@@ -37,33 +42,41 @@ def package(dest, profiles):
            "CFBundleExecutable":"Frankenstein", "NSHighResolutionCapable":True,
            "LSMinimumSystemVersion":"10.15",
            "LSMinimumSystemVersionByArchitecture":{"x86_64":"10.15","arm64":"11.0"}}
+    if developer:
+        cfg.update(CFBundleIdentifier="com.narshearchives.frankenstein.developer",
+                   CFBundleDisplayName=name, CFBundleName=name, CFBundleVersion="8",
+                   CFBundleShortVersionString="3.0.2")
     support = {"dialogue.gd":(HERE/"dialogue.gd").read_bytes(),
                "check.gd":(BASE/"check.gd").read_bytes(),
                "make.gd":(HERE/"make.gd").read_bytes(),
                "builds.txt":profiles.encode("ascii")}
     if sha(support["dialogue.gd"]) != HOOK or sha(support["check.gd"]) != CHECK:
         raise ValueError("Dialogue core differs from Mac 3.0")
-    files = {SUPPORT+k:v for k,v in support.items()}
-    files[SUPPORT+"SHA256SUMS.txt"] = manifest(support)
-    files[APP+"Info.plist"] = plistlib.dumps(cfg)
-    files[ENTRY] = (HERE/"launcher.sh").read_bytes()
+    files = {support_path+k:v for k,v in support.items()}
+    files[support_path+"SHA256SUMS.txt"] = manifest(support)
+    files[app+"Info.plist"] = plistlib.dumps(cfg)
+    files[entry] = (HERE/("developer.sh" if developer else "launcher.sh")).read_bytes()
+    if developer:
+        marker = b"@SUPPORT_MANIFEST@"
+        assert files[entry].count(marker) == 1
+        files[entry] = files[entry].replace(marker, sha(manifest(support)).encode("ascii"))
     files["Alternate launcher.command"] = (
         '#!/bin/bash\nset -eu\nhere="$(cd "$(dirname "$0")" && pwd -P)"\n'
-        'exec /bin/bash "$here/'+ENTRY+'" "$@"\n').encode()
-    files["START HERE.txt"] = (HERE/"guide.txt").read_bytes()
+        'exec /bin/bash "$here/'+entry+'" "$@"\n').encode()
+    files["START HERE.txt"] = (HERE/("developer.txt" if developer else "guide.txt")).read_bytes()
     files["SHA256SUMS.txt"] = manifest(files)
     with zipfile.ZipFile(dest, "w") as archive:
         for key,data in sorted(files.items()):
             data.decode("utf-8")
             if any(s in data.lower() for s in (b"\r",b"\0",b"c:\\users",b"c:/users",b"@gmail.",b"private key")):
                 raise ValueError("Unexpected content "+key)
-            info = zipfile.ZipInfo(NAME+"/"+key)
+            info = zipfile.ZipInfo(name+"/"+key)
             info.create_system = 3
-            info.external_attr = (0o100755 if key == ENTRY or key.endswith(".command") else 0o100644) << 16
+            info.external_attr = (0o100755 if key == entry or key.endswith(".command") else 0o100644) << 16
             archive.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
     with zipfile.ZipFile(dest) as archive:
         assert not archive.testzip() and len(archive.namelist()) == len(files)
-        for name,data in files.items():
-            assert archive.read(NAME+"/"+name) == data
-        assert archive.getinfo(NAME+"/"+ENTRY).external_attr >> 16 == 0o100755
+        for filename,data in files.items():
+            assert archive.read(name+"/"+filename) == data
+        assert archive.getinfo(name+"/"+entry).external_attr >> 16 == 0o100755
     return sha(dest.read_bytes())

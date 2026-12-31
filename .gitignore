@@ -22,3 +22,6 @@
 !/universal/make.gd
 !/universal/test_preview.py
 !/universal/guide.txt
+!/universal/developer.sh
+!/universal/developer.txt
+!/universal/test_developer.py

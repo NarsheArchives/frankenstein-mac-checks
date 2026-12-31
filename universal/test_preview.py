@@ -156,6 +156,8 @@ def test(engine,work):
     hook.write_bytes(b'changed')
     assert 'Missing or changed' in call([launcher,'--check',app],1)
     print('PASS native identification, wrong pack and library, busy profile and damaged files')
+    import test_developer
+    test_developer.run(call,work,arch,clean,wanted,app,stub)
 
 if __name__=='__main__':
     if os.getenv('GITHUB_ACTIONS'): assert lab.DARWIN

@@ -1,5 +1,7 @@
 # Frankenstein Mac dialogue checks
 
+The developer testing mode has a separate app and data folder. Native tests create synthetic Intel or Apple Silicon components, then Universal components with the same pack. They check explicit registration, setup, play, output verification, changed builds, malformed packs, backups and revocation. The test profile exists only on the runner. The workflow never publishes tester registrations, a development ZIP or any game files.
+
 The workflow runs the previous 2.1 regression suite, then builds the dual-architecture preview from source with generated build profiles. The new test uses the 3.0 dialogue scripts and a temporary, synthetic app. The workflow keeps its ZIP on the runner and publishes no download.
 
 On a Mac the second suite compiles the three AppleScript dialogs and launches the packaged Bash entry point with a CPU-matched stub and library. It checks identification, setup, three play modes, failure handling and cleanup. It does not click through Finder, run real Atlas or establish Catalina compatibility.

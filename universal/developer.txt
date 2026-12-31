@@ -1,0 +1,60 @@
+FRANKENSTEIN DEVELOPER 3.0.2
+Mac dialogue, history and opacity testing
+
+Use a trusted Mac build of Atlas that you can already play. Run normal Atlas
+once, set up your own US import and quit. This tool runs the selected Atlas
+executable for checks. Only select builds you made or trust.
+
+1. Extract the whole ZIP and open Frankenstein Developer.app.
+2. Select the XenoAtlas.app you want to test. Choose “Register and check
+   this build”, verify the path and pack checksum, then confirm.
+3. After setup passes, choose Play with dialogue and history. Check the first
+   conversation, speaker label, portraits and page changes. Try F or both
+   sticks for opacity, L or both bumpers for history, and both single modes.
+4. Use “Choose another Atlas app” to test another build. If you rebuild at
+   the same path, reopen the launcher. Register each changed build once.
+   Keep builds.txt and the other app files unchanged. No pasted hashes needed.
+
+The launcher records a successful check locally. Architecture, executable,
+viewer library and pack identify a build. Two builds with the same pack can
+have distinct profiles. A Universal build runs the native slice on each Mac.
+Check both on their respective CPUs. Rebuilding identical files reuses the
+existing profile. A renamed or moved app with unchanged files also works.
+
+Testing and release builds use the same checks. Registration verifies the
+pack layout, view remap, original resources, dialogue hook and data folder.
+Only a successful run stores the expected output. Check setup or Play repeats
+the checks every time. Setup is a smoke test. Confirm rendering and gameplay
+on the actual Mac. This tool does not certify the safety of the selected app.
+
+Profiles and logs
+Each build has its own data, cards, backups and logs under
+~/Library/Application Support/Frankenstein Developer/
+Choose your CPU folder, then the folder starting with the displayed build ID.
+This ID belongs to the preview. It is separate from the Atlas version number.
+The first launch may ask for your own discs. Back up manual saves copies the
+developer profile’s two manual cards when present. Forget this registration
+removes only the registration for the selected build. Data stays in place.
+The stock game and normal preview profiles are separate.
+
+If Check setup fails, check the reported stage and logs/assemble.log or
+logs/check.log locally. Report the exact error, CPU, macOS and Atlas build ID.
+Please keep app bundles, game packs, saves, raw logs and private paths local.
+Show build details prints just the system version, CPU, ID and checksums.
+The preview does not upload any data. Normal Atlas must support the host CPU.
+
+Optional Terminal use from the extracted folder
+bash "Alternate launcher.command" --identify "/path/to/XenoAtlas.app"
+bash "Alternate launcher.command" --register "/path/to/XenoAtlas.app"
+bash "Alternate launcher.command" --check "/path/to/XenoAtlas.app"
+bash "Alternate launcher.command" --both "/path/to/XenoAtlas.app"
+
+Other actions are --boxes-only, --history-only, --backup and --forget.
+The explicit Terminal actions run without a separate confirmation dialog.
+To test several builds, repeat --register with the path to each trusted app.
+
+Requires a compatible unencrypted Godot 4.4 Atlas export and both native
+components. The launcher targets Intel macOS 10.15+ and Apple Silicon 11+.
+Atlas can require a newer OS. This experimental preview is unsigned and
+unnotarized. If blocked, keep security settings enabled and report the error.
+No game, translation, discs, saves, HUD or balance changes are bundled.
