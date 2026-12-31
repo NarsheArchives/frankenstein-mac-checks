@@ -155,7 +155,8 @@ def test(engine, work):
     version=invoke([engine,"--headless","--version"],env,work).strip()
     require("4.4.1.stable" in version,"Expected Godot 4.4.1, got "+version)
     print("Godot",version,platform.system(),platform.machine(),flush=True)
-    clean, wanted=fixture(compile_base(engine,work,env))
+    compiled=compile_base(engine,work,env)
+    clean, wanted=fixture(compiled)
     pack=resources/"XenoAtlas.pck"
     pack.write_bytes(clean)
     target=work/"Preview.pck"
@@ -222,13 +223,16 @@ esac
             require(not list(home.rglob("session.*")),"Temporary pack left behind")
             print("PASS native launcher",mode or "--check")
     require(pack.read_bytes()==clean,"Input pack changed")
+    return compiled
 
 
 if __name__=="__main__":
     if os.getenv("GITHUB_ACTIONS"):
         require(DARWIN and ARCH in ("arm64","x86_64"),"Expected a Mac host")
     with tempfile.TemporaryDirectory(prefix="Dialogue Test ") as tmp:
-        test(Path(sys.argv[1]).resolve(strict=True),Path(tmp).resolve())
-    # Independent app build. Only generated fixture profiles enter the archive.
-    subprocess.run([sys.executable, "-B", "-u", str(TESTS.parent/"universal/test_preview.py"),
-                    str(Path(sys.argv[1]).resolve(strict=True))], check=True)
+        engine=Path(sys.argv[1]).resolve(strict=True)
+        # Share just the synthetic compiled fixture to avoid a second cold editor start.
+        base=Path(tmp).resolve()/"fixture.gdc"
+        base.write_bytes(test(engine,Path(tmp).resolve()))
+        subprocess.run([sys.executable, "-B", "-u", str(TESTS.parent/"universal/test_preview.py"),
+                        str(engine),str(base)], check=True)

@@ -17,12 +17,12 @@ def run(call,work,arch,clean,wanted,app,stub):
         assert os.access(script,os.X_OK)
         call(['/bin/bash','-n',script])
     bodies=re.findall(r"<<'APPLE'[^\n]*\n(.*?)\nAPPLE\n",entry.read_text(encoding='utf8'),re.S)
-    assert len(bodies)==4
+    assert len(bodies)==5
     for i,s in enumerate(bodies):
         src=work/f'dev{i}.applescript'
         src.write_bytes(s.encode())
         call(['/usr/bin/osacompile','-o',src.with_suffix('.scpt'),src])
-    print('PASS developer packaging, Bash syntax and four AppleScript dialogs',flush=True)
+    print('PASS developer packaging, Bash syntax and five AppleScript dialogs',flush=True)
     root=work/'ci-home/Library/Application Support/Frankenstein Developer'/arch
     exe=app/'Contents/MacOS/XenoAtlas'
     lib=app/'Contents/Frameworks/libatlas_viewer.dylib'
@@ -33,6 +33,50 @@ def run(call,work,arch,clean,wanted,app,stub):
         return text
     def registrations():
         return sorted(root.glob('*/registration.txt'))
+    assets,packs=pck.parent/'assets',pck.parent/'packs'
+    def report(mode='--diagnose',code=1):
+        text=launch(mode,code)
+        assert 'PREVIEW TESTS' not in text and not root.exists()
+        assert str(work) not in text and app.name not in text and not re.search('[0-9a-f]{64}',text)
+        return text
+    assert 'All five path checks passed' in report(code=0)
+    assets.rmdir()
+    packs.rmdir()
+    missing=report('--register')
+    assert missing.count('OK  |  Contents/')==3
+    for folder in ('assets','packs'):
+        assert 'Missing folder  |  Contents/Resources/'+folder in missing
+    assets.touch()
+    packs.symlink_to('absent')
+    wrong=report()
+    assert 'Expected a folder  |  Contents/Resources/assets' in wrong
+    assert 'Broken link  |  Contents/Resources/packs' in wrong
+    for f in (assets,packs):
+        f.unlink()
+        f.mkdir()
+    for f in (exe,lib,pck):
+        held=f.rename(f.with_suffix('.held'))
+        assert 'Missing file  |  '+str(f.relative_to(app)) in report()
+        held.rename(f)
+    mode=exe.stat().st_mode
+    exe.chmod(0o644)
+    pck.write_bytes(b'')
+    held=lib.rename(lib.with_suffix('.held'))
+    lib.write_bytes(b'plain text')
+    errors=report('--both')
+    assert 'Not executable  |  Contents/MacOS/XenoAtlas' in errors
+    assert 'Not a Mac binary  |  Contents/Frameworks/libatlas_viewer.dylib' in errors
+    assert 'Empty file  |  Contents/Resources/XenoAtlas.pck' in errors
+    exe.chmod(mode)
+    pck.write_bytes(clean)
+    held.replace(lib)
+    for name in ('base_00','base_02','base_text','personal'):
+        (packs/(name+'.atlaspack')).write_bytes(b'' if name=='base_text' else b'fixture')
+    advice=report(code=0)
+    assert '4 .atlaspack files, 1 empty' in advice and 'personal' not in advice
+    assert 'Missing  |  packs/base_01.atlaspack' in advice and 'Empty  |  packs/base_text.atlaspack' in advice
+    for f in packs.glob('*.atlaspack'): f.unlink()
+    print('PASS private-path-free file reports, bare export, missing components, permissions, broken links and pack inventory',arch,flush=True)
     assert 'New build' in launch('--identify') and not root.exists()
     for mode in ('--both','--check'):
         assert 'Unregistered build' in launch(mode,1) and not root.exists()

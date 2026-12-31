@@ -35,7 +35,7 @@ APPLE
 menu() {
     /usr/bin/osascript - "$app" "$label" "$short" "$state" "$default" <<'APPLE'
 on run argv
-    set choices to {"Register and check this build", "Check setup", "Play with dialogue and history", "Play with dialogue only", "Play with history only", "Choose another Atlas app", "Show build details", "Back up manual saves", "Forget this registration"}
+    set choices to {"Register and check this build", "Check setup", "Play with dialogue and history", "Play with dialogue only", "Play with history only", "Choose another Atlas app", "Show build details", "Back up manual saves", "Forget this registration", "Show file report"}
     set promptText to (item 2 of argv) & "  •  " & (item 4 of argv) & "  •  " & (item 3 of argv) & return & (item 1 of argv)
     set firstOption to item ((item 5 of argv) as integer) of choices
     activate
@@ -59,10 +59,157 @@ APPLE
 }
 digest() { /usr/bin/shasum -a 256 | /usr/bin/awk 'NR==1 {print $1}'; }
 valid_hash() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
-compatible() {
-    local desc
-    desc="$(/usr/bin/file -bL "$1")" || return 1
-    case "$desc" in *Mach-O*"$arch"*) return 0 ;; *) return 1 ;; esac
+# Keep diagnostics independent of registration. Only fixed, app-relative
+# component names belong in the shareable report. Never print file(1) output.
+item_status() {
+    local rel="$1" kind="$2" path="$app/$1" desc reason="" parent
+    parent="$(dirname "$path")"
+    if [ -d "$parent" ] && [ ! -x "$parent" ]; then
+        reason="Parent folder inaccessible"
+    elif [ -L "$path" ] && [ ! -e "$path" ]; then
+        reason="Broken link"
+    elif [ ! -e "$path" ]; then
+        if [ "$kind" = folder ]; then reason="Missing folder"; else reason="Missing file"; fi
+    elif [ "$kind" = folder ]; then
+        if [ ! -d "$path" ]; then reason="Expected a folder"
+        elif [ ! -r "$path" ] || [ ! -x "$path" ]; then reason="Folder inaccessible"; fi
+    elif [ ! -f "$path" ]; then
+        reason="Expected a file"
+    elif [ ! -r "$path" ]; then
+        reason="File unreadable"
+    elif [ ! -s "$path" ]; then
+        reason="Empty file"
+    elif [ "$kind" = player ] && [ ! -x "$path" ]; then
+        reason="Not executable"
+    elif [ "$kind" = player ] || [ "$kind" = viewer ]; then
+        if desc="$(/usr/bin/file -bL "$path" 2>/dev/null)"; then
+            case "$desc" in
+                *Mach-O*"$arch"*) ;;
+                *Mach-O*) reason="No $arch support" ;;
+                *) reason="Not a Mac binary" ;;
+            esac
+        else
+            reason="Cannot inspect CPU"
+        fi
+    fi
+    if [ -n "$reason" ]; then
+        failures=$((failures+1))
+        if [ "$kind" = folder ]; then missing_data=1; fi
+    else
+        reason=OK
+    fi
+    report="$report
+$reason  |  $rel"
+}
+inventory() {
+    local f name i high=-1 count=0 empty=0 warnings="" data=0 reason
+    # Stock packs have a numbered sequence and base_text. Newer or custom
+    # layouts may differ, so inventory never changes the launch decision.
+    if [ -d "$res/assets" ] && [ -r "$res/assets" ] && [ -x "$res/assets" ]; then
+        for f in "$res/assets"/*; do
+            if [ -e "$f" ]; then data=1; break; fi
+        done
+        if [ "$data" = 0 ]; then report="$report
+Note • No visible entries in Contents/Resources/assets"; fi
+    fi
+    if [ ! -d "$res/packs" ] || [ ! -r "$res/packs" ] || [ ! -x "$res/packs" ]; then return 0; fi
+    for f in "$res/packs"/*.atlaspack; do
+        [ -f "$f" ] || continue
+        count=$((count+1))
+        if [ ! -r "$f" ] || [ ! -s "$f" ]; then empty=$((empty+1)); fi
+        name="${f##*/}"
+        case "$name" in
+            base_[0-9][0-9].atlaspack)
+                i="${name:5:2}"
+                i=$((10#$i))
+                if [ "$i" -gt "$high" ]; then high=$i; fi ;;
+        esac
+    done
+    report="$report
+Contents/Resources/packs • $count .atlaspack files, $empty empty or unreadable"
+    if [ "$count" = 0 ]; then
+        report="$report
+Note • No .atlaspack files found. Verify the Mac data setup."
+        return 0
+    fi
+    if [ "$high" -lt 0 ]; then high=0; fi
+    for ((i=-1; i<=high; i++)); do
+        if [ "$i" = -1 ]; then name=base_text.atlaspack; else name="$(printf 'base_%02d.atlaspack' "$i")"; fi
+        f="$res/packs/$name"
+        reason=""
+        if [ ! -f "$f" ]; then reason="Missing"
+        elif [ ! -r "$f" ]; then reason="Unreadable"
+        elif [ ! -s "$f" ]; then reason="Empty"; fi
+        if [ -n "$reason" ]; then
+            if [ "${#warnings}" -gt 185 ]; then warnings="$warnings …"; break; fi
+            warnings="$warnings
+$reason  |  packs/$name"
+        fi
+    done
+    if [ -n "$warnings" ]; then
+        report="$report
+Note • Check the base pack sequence.$warnings"
+    fi
+}
+file_report() {
+    local missing_data=0
+    failures=0
+    report="Frankenstein Developer 3.0.3 • macOS $os ($arch)"
+    if [ ! -d "$app" ]; then
+        failures=1
+        report="$report
+Selected app folder not found. Choose the installed XenoAtlas.app."
+    elif [ ! -d "$app/Contents" ]; then
+        failures=1
+        report="$report
+Missing app folder  |  Contents
+Select the whole XenoAtlas.app in Finder."
+    else
+        item_status Contents/MacOS/XenoAtlas player
+        item_status Contents/Frameworks/libatlas_viewer.dylib viewer
+        item_status Contents/Resources/XenoAtlas.pck pack
+        item_status Contents/Resources/assets folder
+        item_status Contents/Resources/packs folder
+        inventory
+        if [ -f "$app/Contents/MacOS/Frankenstein" ] && [ ! -f "$exe" ]; then
+            report="$report
+
+You selected the Frankenstein launcher. Choose XenoAtlas.app."
+        elif [ "$missing_data" = 1 ]; then
+            report="$report
+
+Select the prepared Atlas app. A bare export may still need the Atlas Mac data setup. Do not create empty folders."
+        fi
+    fi
+    if [ "$failures" = 0 ]; then
+        report="$report
+
+All five path checks passed. Pack versions are unverified."
+    fi
+}
+show_report() {
+    local action
+    printf '%s\n' "$report"
+    if [ "$ui" = 0 ]; then return 0; fi
+    action="$(/usr/bin/osascript - "$report" "$failures" <<'APPLE'
+on run argv
+    activate
+    set details to item 1 of argv
+    set lastButton to "Choose another app"
+    if (item 2 of argv) is "0" then set lastButton to "Back"
+    set resultBox to display dialog details with title "Atlas file report" buttons {"Done", "Copy report", lastButton} default button 3
+    set picked to button returned of resultBox
+    if picked is "Copy report" then set the clipboard to details
+    return picked
+end run
+APPLE
+    )" || exit 0
+    case "$action" in
+        "Choose another app") app="" ;;
+        "Copy report") if [ "$failures" != 0 ]; then app=""; fi ;;
+        "Back") ;;
+        *) exit 0 ;;
+    esac
 }
 [ "$(/usr/bin/uname -s)" = Darwin ] || stop "This preview needs macOS."
 arch="$(/usr/bin/uname -m)"
@@ -94,6 +241,7 @@ if [ "$ui" = 0 ]; then
         --boxes-only) choice=4 ;;
         --history-only) choice=5 ;;
         --identify) choice=7 ;;
+        --diagnose) choice=10 ;;
         --backup) choice=8 ;;
         --forget) choice=9 ;;
         *) stop "Unknown action." ;;
@@ -102,7 +250,7 @@ if [ "$ui" = 0 ]; then
     [ -n "$app" ] || stop "Missing Atlas app path."
 elif [ -f "$prefs" ]; then
     IFS= read -r app < "$prefs" || app=""
-    [ -d "$app/Contents/MacOS" ] || app=""
+    [ -d "$app" ] || app=""
 fi
 
 fingerprint() {
@@ -120,18 +268,13 @@ unchanged() {
     [ "$uid" = "$previous" ] || stop "Atlas changed during the check. Quit the build process and start again."
     verify_support
 }
-identify() {
-    app="$(cd "$app" && pwd -P)"
-    case "$app" in *$'\n'*|*$'\r'*) stop "Unsupported line break in the app path." ;; esac
+locate() {
     res="$app/Contents/Resources"
     stock="$res/XenoAtlas.pck"
     exe="$app/Contents/MacOS/XenoAtlas"
     lib="$app/Contents/Frameworks/libatlas_viewer.dylib"
-    [ -f "$stock" ] && [ -f "$exe" ] && [ -x "$exe" ] && [ -f "$lib" ] &&
-        [ -d "$res/assets" ] && [ -d "$res/packs" ] ||
-        stop "Incomplete app. Check the Atlas app, viewer library, assets and packs. Run normal Atlas first."
-    compatible "$exe" && compatible "$lib" ||
-        stop "The executable and viewer library must both support $label. Universal apps run the host CPU slice."
+}
+identify() {
     fingerprint
     short="$(printf '%.12s' "$uid")"
     home="$root/$uid"
@@ -248,12 +391,26 @@ while :; do
         app="$(pick)" || stop "Could not open the app picker."
         [ -n "$app" ] || exit 0
     fi
-    [ -d "$app/Contents" ] || stop "Select a working XenoAtlas.app."
+    case "$app" in *$'\n'*|*$'\r'*) stop "Unsupported line break in the app path." ;; esac
+    if [ -d "$app" ]; then
+        app="$(cd -- "$app" 2>/dev/null && pwd -P)" || stop "Cannot open the selected app folder. Check access in Finder."
+    fi
+    locate
+    file_report
+    if [ "$failures" != 0 ] || { [ "$ui" = 0 ] && [ "$choice" = 10 ]; }; then
+        show_report
+        if [ "$ui" = 0 ]; then
+            if [ "$failures" != 0 ]; then exit 1; fi
+            exit 0
+        fi
+        continue
+    fi
     identify
     if [ "$ui" = 1 ]; then choice="$(menu)" || stop "Could not open the menu."; fi
     case "$choice" in
         0) exit 0 ;;
         6) app=""; continue ;;
+        10) show_report; continue ;;
         7) msg "macOS $os ($arch)
 $state • $short
 Pack SHA-256

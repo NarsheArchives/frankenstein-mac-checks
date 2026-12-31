@@ -47,7 +47,8 @@ def test(engine,work):
         return lab.invoke(args,env,work,status)
     print('Godot',call([engine,'--headless','--version']).strip(),platform.system(),arch)
     lab.PREVIEW=b.HERE
-    base=lab.compile_base(engine,work,env)
+    base=Path(sys.argv[2]).read_bytes() if len(sys.argv)==3 else lab.compile_base(engine,work,env)
+    assert base.startswith(b'GDSC')
     original={
         'project.godot':lab.CONFIG,
         lab.ROUTE:b'[remap]\n\npath="res://scripts/game_view.gdc"\n',

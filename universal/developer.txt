@@ -1,4 +1,4 @@
-FRANKENSTEIN DEVELOPER 3.0.2
+FRANKENSTEIN DEVELOPER 3.0.3
 Mac dialogue, history and opacity testing
 
 Use a trusted Mac build of Atlas that you can already play. Run normal Atlas
@@ -14,6 +14,19 @@ executable for checks. Only select builds you made or trust.
 4. Use “Choose another Atlas app” to test another build. If you rebuild at
    the same path, reopen the launcher. Register each changed build once.
    Keep builds.txt and the other app files unchanged. No pasted hashes needed.
+
+File report
+If Atlas fails the file checks, choose Copy report to copy every failed
+check at once. The report uses app-relative paths, macOS version and CPU.
+It excludes personal paths, checksums and build names. Choose another app
+to retry. A working selection has Show file report in the menu.
+
+The report checks the player, viewer, game pack, assets and packs. A bare
+Mac export can lack both data folders. Use the matching Atlas Mac data
+setup and select the prepared app. Empty folders cannot supply game data.
+The pack count and base-file notes are advisory. They cannot verify the
+release version, detect every missing final pack or certify file contents.
+The standalone --diagnose command never starts Atlas or registers a build.
 
 The launcher records a successful check locally. Architecture, executable,
 viewer library and pack identify a build. Two builds with the same pack can
@@ -44,6 +57,7 @@ Show build details prints just the system version, CPU, ID and checksums.
 The preview does not upload any data. Normal Atlas must support the host CPU.
 
 Optional Terminal use from the extracted folder
+bash "Alternate launcher.command" --diagnose "/path/to/XenoAtlas.app"
 bash "Alternate launcher.command" --identify "/path/to/XenoAtlas.app"
 bash "Alternate launcher.command" --register "/path/to/XenoAtlas.app"
 bash "Alternate launcher.command" --check "/path/to/XenoAtlas.app"
