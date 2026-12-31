@@ -59,8 +59,24 @@ APPLE
 }
 digest() { /usr/bin/shasum -a 256 | /usr/bin/awk 'NR==1 {print $1}'; }
 valid_hash() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
-# Keep diagnostics independent of registration. Only fixed, app-relative
-# component names belong in the shareable report. Never print file(1) output.
+# Atlas loads the extension itself. Identify just the library to check and
+# fingerprint. Do not rename, load or copy libraries out of the selected app.
+resolve_viewer() {
+    local dir="$app/Contents/Frameworks" candidate filename
+    local pattern='^libatlas_viewer([._-](macos|osx|template_release|template_debug|release|debug|x86_64|arm64|universal)){0,4}[.]dylib$'
+    viewer_count=0
+    viewer_path=Contents/Frameworks/libatlas_viewer.dylib
+    for candidate in "$dir"/libatlas_viewer*.dylib; do
+        [ -e "$candidate" ] || [ -L "$candidate" ] || continue
+        filename="${candidate##*/}"
+        [[ "$filename" =~ $pattern ]] || continue
+        viewer_count=$((viewer_count+1))
+        viewer_path="Contents/Frameworks/$filename"
+    done
+    lib="$app/$viewer_path"
+}
+# Only recognized app-relative names belong in the shareable report.
+# Never print file(1) output or a custom build name.
 item_status() {
     local rel="$1" kind="$2" path="$app/$1" desc reason="" parent
     parent="$(dirname "$path")"
@@ -154,7 +170,7 @@ Note • Check the base pack sequence.$warnings"
 file_report() {
     local missing_data=0
     failures=0
-    report="Frankenstein Developer 3.0.3 • macOS $os ($arch)"
+    report="Frankenstein Developer 3.0.4 • macOS $os ($arch)"
     if [ ! -d "$app" ]; then
         failures=1
         report="$report
@@ -166,7 +182,18 @@ Missing app folder  |  Contents
 Select the whole XenoAtlas.app in Finder."
     else
         item_status Contents/MacOS/XenoAtlas player
-        item_status Contents/Frameworks/libatlas_viewer.dylib viewer
+        if [ "$viewer_count" -gt 1 ]; then
+            failures=$((failures+1))
+            report="$report
+Multiple viewer libraries  |  Contents/Frameworks
+Choose a build with one viewer library. Keep the original files intact."
+        else
+            item_status "$viewer_path" viewer
+            if [ "$viewer_count" = 0 ]; then
+                report="$report
+No recognized release or debug viewer found either."
+            fi
+        fi
         item_status Contents/Resources/XenoAtlas.pck pack
         item_status Contents/Resources/assets folder
         item_status Contents/Resources/packs folder
@@ -263,7 +290,10 @@ fingerprint() {
     valid_hash "$id" && valid_hash "$uid" || stop "Build identification failed."
 }
 unchanged() {
-    local previous="$uid"
+    local previous="$uid" previous_lib="$lib"
+    resolve_viewer
+    [ "$viewer_count" = 1 ] && [ "$lib" = "$previous_lib" ] ||
+        stop "Atlas viewer selection changed. Quit the build process and start again."
     fingerprint
     [ "$uid" = "$previous" ] || stop "Atlas changed during the check. Quit the build process and start again."
     verify_support
@@ -272,7 +302,7 @@ locate() {
     res="$app/Contents/Resources"
     stock="$res/XenoAtlas.pck"
     exe="$app/Contents/MacOS/XenoAtlas"
-    lib="$app/Contents/Frameworks/libatlas_viewer.dylib"
+    resolve_viewer
 }
 identify() {
     fingerprint
@@ -417,7 +447,7 @@ Pack SHA-256
 $sha
 Executable SHA-256
 $engine
-Viewer SHA-256
+Viewer SHA-256 ($viewer_path)
 $viewer"
            if [ "$ui" = 0 ]; then exit 0; fi
            continue ;;
@@ -425,6 +455,7 @@ $viewer"
 
 $app
 $label • $short
+$viewer_path
 Pack SHA-256
 $sha" "Register and check" || continue ;;
         9) confirm "Forget registration $short? This keeps all saves and backups." "Forget" || continue ;;

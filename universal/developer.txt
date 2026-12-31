@@ -1,4 +1,4 @@
-FRANKENSTEIN DEVELOPER 3.0.3
+FRANKENSTEIN DEVELOPER 3.0.4
 Mac dialogue, history and opacity testing
 
 Use a trusted Mac build of Atlas that you can already play. Run normal Atlas
@@ -27,6 +27,15 @@ setup and select the prepared app. Empty folders cannot supply game data.
 The pack count and base-file notes are advisory. They cannot verify the
 release version, detect every missing final pack or certify file contents.
 The standalone --diagnose command never starts Atlas or registers a build.
+
+Release and debug viewers
+Use the working app as built. Under Contents/Frameworks the launcher
+recognizes libatlas_viewer.dylib and variants with standard release,
+debug, platform or CPU tags. Show file report lists the detected name.
+If several match, selection stops to avoid checking the wrong library.
+Keep the original app intact. Choose a build with one matching viewer.
+Atlas loads its own library. The launcher checks the selected library's
+CPU and uses its contents for registration, just as in 3.0.3.
 
 The launcher records a successful check locally. Architecture, executable,
 viewer library and pack identify a build. Two builds with the same pack can

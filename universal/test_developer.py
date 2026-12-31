@@ -77,6 +77,30 @@ def run(call,work,arch,clean,wanted,app,stub):
     assert 'Missing  |  packs/base_01.atlaspack' in advice and 'Empty  |  packs/base_text.atlaspack' in advice
     for f in packs.glob('*.atlaspack'): f.unlink()
     print('PASS private-path-free file reports, bare export, missing components, permissions, broken links and pack inventory',arch,flush=True)
+    stock_name=lib.name
+    release_name='libatlas_viewer_release.dylib'
+    decoy=lib.rename(lib.with_name('libatlas_viewer_private.dylib'))
+    absent=report('--register')
+    assert 'Missing file  |  Contents/Frameworks/'+stock_name in absent and decoy.name not in absent
+    lib=decoy.rename(lib)
+    for name in (release_name,'libatlas_viewer.release.dylib','libatlas_viewer_debug.dylib',
+                 'libatlas_viewer.macos.template_release.'+arch+'.dylib'):
+        lib=lib.rename(lib.with_name(name))
+        assert 'OK  |  Contents/Frameworks/'+name in report(code=0)
+    second=lib.with_name(stock_name)
+    second.write_bytes(lib.read_bytes())
+    assert 'Multiple viewer libraries' in report('--register')
+    second.unlink()
+    lib=lib.rename(lib.with_name(release_name))
+    saved_lib=lib.rename(lib.with_suffix('.held'))
+    lib.touch()
+    assert 'Empty file  |  Contents/Frameworks/'+release_name in report()
+    lib.unlink()
+    other='arm64' if arch=='x86_64' else 'x86_64'
+    call(['/usr/bin/clang','-arch',other,'-dynamiclib','-o',lib,stub])
+    assert 'No '+arch+' support  |  Contents/Frameworks/'+release_name in report('--register')
+    saved_lib.replace(lib)
+    print('PASS plain and tagged viewer detection, unknown name, duplicate, empty and opposite CPU rejection',arch,flush=True)
     assert 'New build' in launch('--identify') and not root.exists()
     for mode in ('--both','--check'):
         assert 'Unregistered build' in launch(mode,1) and not root.exists()
@@ -86,7 +110,11 @@ def run(call,work,arch,clean,wanted,app,stub):
     saved=record.read_bytes()
     assert 'Registered' in launch('--identify') and 'Setup passed' in launch('--check')
     assert 'PREVIEW TESTS 27 failures 0 mode dialogue,history OS macOS arch '+arch in launch('--both')
-    print('PASS developer native register, checked output pin, relaunch, play and cleanup',arch,flush=True)
+    assert 'Contents/Frameworks/'+release_name in launch('--identify')
+    lib=lib.rename(lib.with_name(stock_name))
+    assert 'Registered' in launch('--identify') and registrations()==[record]
+    lib=lib.rename(lib.with_name(release_name))
+    print('PASS release viewer register, checked output pin, relaunch, play, cleanup and identical plain viewer reuse',arch,flush=True)
     for binary in (lib,exe):
         original=binary.read_bytes()
         try:
@@ -104,6 +132,7 @@ def run(call,work,arch,clean,wanted,app,stub):
     assert registrations()==[record] and record.read_bytes()==saved
     print('PASS changed pack, player and viewer require registration. Unsupported and malformed packs refused',flush=True)
     # Reuse exactly the same pack under two Universal components.
+    lib=lib.rename(lib.with_name(stock_name))
     for dest,extra in [(exe,[]),(lib,['-dynamiclib'])]:
         call(['/usr/bin/clang','-arch','arm64','-arch','x86_64',*extra,'-o',dest,stub])
     assert 'Unregistered build' in launch('--check',1)

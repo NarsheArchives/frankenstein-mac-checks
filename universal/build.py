@@ -44,8 +44,8 @@ def package(dest, profiles, *, developer=False):
            "LSMinimumSystemVersionByArchitecture":{"x86_64":"10.15","arm64":"11.0"}}
     if developer:
         cfg.update(CFBundleIdentifier="com.narshearchives.frankenstein.developer",
-                   CFBundleDisplayName=name, CFBundleName=name, CFBundleVersion="9",
-                   CFBundleShortVersionString="3.0.3")
+                   CFBundleDisplayName=name, CFBundleName=name, CFBundleVersion="10",
+                   CFBundleShortVersionString="3.0.4")
     support = {"dialogue.gd":(HERE/"dialogue.gd").read_bytes(),
                "check.gd":(BASE/"check.gd").read_bytes(),
                "make.gd":(HERE/"make.gd").read_bytes(),
